@@ -27,6 +27,7 @@ public class NinjaGame extends ApplicationAdapter {
     private int health = 5, coins, zone;
     private float actionTimer;
     private boolean grounded = true;
+    private boolean wasJumpTouched, wasActionTouched;
 
     private final Rectangle left = new Rectangle(24, 22, 100, 86);
     private final Rectangle right = new Rectangle(140, 22, 100, 86);
@@ -74,18 +75,41 @@ public class NinjaGame extends ApplicationAdapter {
                 || Gdx.input.isKeyPressed(Input.Keys.D) || pressed(right);
         if (moveLeft != moveRight) x += (moveRight ? 1f : -1f) * 260f * dt;
 
+        boolean jumpTouched = pressed(jump);
+        boolean actionTouched = pressed(action);
         boolean jumpPressed = Gdx.input.isKeyJustPressed(Input.Keys.SPACE)
-                || Gdx.input.isKeyJustPressed(Input.Keys.UP) || pressed(jump);
+                || Gdx.input.isKeyJustPressed(Input.Keys.UP)
+                || (jumpTouched && !wasJumpTouched);
+        boolean actionPressed = Gdx.input.isKeyJustPressed(Input.Keys.J)
+                || (actionTouched && !wasActionTouched);
+        wasJumpTouched = jumpTouched;
+        wasActionTouched = actionTouched;
         if (jumpPressed && grounded) {
             vy = 610f;
             grounded = false;
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.J) || pressed(action)) actionTimer = 0.22f;
+        if (actionPressed) actionTimer = 0.22f;
 
         actionTimer = Math.max(0f, actionTimer - dt);
+        float previousY = y;
         vy -= 1500f * dt;
         y += vy * dt;
-        if (y <= 90f) {
+        grounded = false;
+        float platformOrigin = (float) Math.floor((x - 250f) / 1040f) * 1040f;
+        if (vy <= 0f) {
+            for (int i = 0; i < 8; i++) {
+                float platformX = platformOrigin + i * 260f;
+                float platformY = 176f + (i % 2) * 32f;
+                boolean horizontalOverlap = x + 34f > platformX && x < platformX + 145f;
+                if (horizontalOverlap && previousY >= platformY && y <= platformY) {
+                    y = platformY;
+                    vy = 0f;
+                    grounded = true;
+                    break;
+                }
+            }
+        }
+        if (!grounded && y <= 90f) {
             y = 90f;
             vy = 0f;
             grounded = true;
@@ -145,9 +169,11 @@ public class NinjaGame extends ApplicationAdapter {
         shapes.rect(x - 600f, 88f, 2200f, 12f);
 
         shapes.setColor(0.28f, 0.22f, 0.15f, 1f);
-        for (int i = 0; i < 4; i++) {
-            float px = x + 180f + i * 260f;
-            shapes.rect(px, 190f + (i % 2) * 65f, 145f, 18f);
+        float platformOrigin = (float) Math.floor((x - 250f) / 1040f) * 1040f;
+        for (int i = 0; i < 8; i++) {
+            float px = platformOrigin + i * 260f;
+            float py = 176f + (i % 2) * 32f;
+            shapes.rect(px, py - 18f, 145f, 18f);
         }
 
         // Temporary player silhouette and action effect.
