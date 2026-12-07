@@ -8,84 +8,196 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
-/** Playable landscape prototype: four themed zones, touch controls, jump and attack. */
+/** Landscape platformer prototype with four themed zones and touch controls. */
 public class NinjaGame extends ApplicationAdapter {
- private static final float W=960,H=540;
- private OrthographicCamera camera; private Viewport viewport;
- private ShapeRenderer shapes; private SpriteBatch batch; private BitmapFont font;
- private float x=150,y=104,vy=0,world=0; private boolean grounded=true;
- private int health=5,coins=0,zone=0; private float attack=0;
- private final Rectangle ground=new Rectangle(0,0,5000,90);
- private Rectangle left=new Rectangle(24,22,100,86),right=new Rectangle(140,22,100,86),
-  jump=new Rectangle(790,22,72,86),hit=new Rectangle(870,22,72,86);
- @Override public void create(){
-  camera=new OrthographicCamera(); viewport=new FitViewport(W,H,camera); shapes=new ShapeRenderer();
-  batch=new SpriteBatch(); font=new BitmapFont(); font.getData().setScale(1.35f);
- }
- @Override public void resize(int width,int height){viewport.update(width,height,true);}
- @Override public void render(){
-  float dt=Math.min(Gdx.graphics.getDeltaTime(),0.04f);
-  update(dt);
-  Gdx.gl.glClearColor(.035f,.055f,.065f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-  camera.position.set(x+W*.36f,H*.5f,0); camera.update(); shapes.setProjectionMatrix(camera.combined);
-  drawWorld(); drawHud();
- }
- private boolean pressed(Rectangle r){for(int i=0;i<5;i++) if(Gdx.input.isTouched(i)){
-  float sx=Gdx.input.getX(i)*W/Gdx.graphics.getWidth();
-  float sy=H-Gdx.input.getY(i)*H/Gdx.graphics.getHeight();
-  if(r.contains(sx,sy)) return true;
- } return false;}
- private void update(float dt){
-  boolean l=Gdx.input.isKeyPressed(Input.Keys.LEFT)||Gdx.input.isKeyPressed(Input.Keys.A)||pressed(left);
-  boolean r=Gdx.input.isKeyPressed(Input.Keys.RIGHT)||Gdx.input.isKeyPressed(Input.Keys.D)||pressed(right);
-  if(l&&!r)x-=260*dt; if(r&&!l)x+=260*dt;
-  boolean j=Gdx.input.isKeyJustPressed(Input.Keys.SPACE)||Gdx.input.isKeyJustPressed(Input.Keys.UP)||pressed(jump);
-  if(j&&grounded){vy=610;grounded=false;}
-  if(Gdx.input.isKeyJustPressed(Input.Keys.J)||pressed(hit)) attack=.22f;
-  attack=Math.max(0,attack-dt); vy-=1500*dt; y+=vy*dt;
-  if(y<=90){y=90;vy=0;grounded=true;}
-  if(x>650+zone*1800){zone=Math.min(3,zone+1);}
-  if(x>world+650){coins++;world+=430;}
-  x=Math.max(0,x);
- }
- private void drawWorld(){
-  shapes.begin(ShapeRenderer.ShapeType.Filled);
-  // layered atmospheric sky and distant silhouettes
-  shapes.setColor(.10f+.025f*zone,.18f-.015f*zone,.17f-.02f*zone,1); shapes.rect(x-600,90,2200,450);
-  shapes.setColor(.13f,.20f,.18f,1);
-  for(int i=0;i<14;i++){float px=x-500+i*180; shapes.triangle(px,90,px+95,390+(i%3)*35,px+190,90);}
-  // terrain: textured-looking dark earth with moss/stone top
-  shapes.setColor(.20f,.17f,.12f,1); shapes.rect(x-600,0,2200,90);
-  shapes.setColor(zone==1?.35f:.23f,zone==2?.32f:.32f,zone==3?.22f:.18f,1); shapes.rect(x-600,88,2200,12);
-  for(int i=0;i<8;i++){float px=x-450+i*290; shapes.setColor(.27f,.25f,.19f,1); shapes.rect(px,90,120,18); shapes.rect(px+30,108,58,8);}
-  // platforms
-  shapes.setColor(.28f,.22f,.15f,1); for(int i=0;i<4;i++){float px=x+180+i*260; shapes.rect(px,190+(i%2)*65,145,18);}
-  // ninja silhouette and red scarf
-  shapes.setColor(.055f,.065f,.075f,1); shapes.rect(x,y,34,65); shapes.circle(x+17,y+78,17);
-  shapes.setColor(.65f,.08f,.055f,1); shapes.triangle(x+9,y+65,x-35,y+42,x+23,y+60);
-  shapes.rect(x+28,y+43,29,6);
-  if(attack>0){shapes.setColor(.85f,.85f,.75f,1); shapes.arc(x+48,y+45,58,-35,105,24);}
-  // collectible
-  shapes.setColor(1f,.72f,.12f,1); shapes.circle(x+world%400+270,135,10);
-  // mobile controls
-  shapes.setColor(.08f,.09f,.1f,.72f); shapes.rect(20,18,230,98); shapes.rect(780,18,165,98);
-  shapes.setColor(.85f,.88f,.84f,1); shapes.rect(48,60,48,7); shapes.rect(68,40,7,48);
-  shapes.rect(165,60,48,7); shapes.rect(185,40,7,48);
-  shapes.circle(826,67,22); shapes.circle(907,67,22);
-  shapes.end();
- }
- private void drawHud(){
-  batch.setProjectionMatrix(camera.combined); batch.begin();
-  font.setColor(1,1,1,1); String[] names={"FOREST","CAVE","MOUNTAIN","VOLCANIC FORTRESS"};
-  font.draw(batch,"NINJA ADVENTURE   |   "+names[zone],x-420,510);
-  font.draw(batch,"HP "+health+"     COINS "+coins,x+210,510);
-  font.draw(batch,"MOVE",x-410,35); font.draw(batch,"JUMP",x+335,35); font.draw(batch,"ATTACK",x+410,35);
-  font.draw(batch,"A/D or arrows • SPACE jump • J attack",x-150,470);
-  batch.end();
- }
- @Override public void dispose(){shapes.dispose();batch.dispose();font.dispose();}
+    private static final float W = 960f, H = 540f;
+    private OrthographicCamera camera;
+    private Viewport viewport;
+    private final Matrix4 uiProjection = new Matrix4().setToOrtho2D(0, 0, W, H);
+    private ShapeRenderer shapes;
+    private SpriteBatch batch;
+    private BitmapFont font;
+
+    private float x = 150f, y = 90f, vy, nextCoinAt = 650f;
+    private int health = 5, coins, zone;
+    private float actionTimer;
+    private boolean grounded = true;
+
+    private final Rectangle left = new Rectangle(24, 22, 100, 86);
+    private final Rectangle right = new Rectangle(140, 22, 100, 86);
+    private final Rectangle jump = new Rectangle(790, 22, 72, 86);
+    private final Rectangle action = new Rectangle(870, 22, 72, 86);
+
+    @Override public void create() {
+        camera = new OrthographicCamera();
+        viewport = new FitViewport(W, H, camera);
+        shapes = new ShapeRenderer();
+        batch = new SpriteBatch();
+        font = new BitmapFont();
+        font.getData().setScale(1.25f);
+    }
+
+    @Override public void resize(int width, int height) {
+        viewport.update(width, height, true);
+    }
+
+    @Override public void render() {
+        float dt = Math.min(Gdx.graphics.getDeltaTime(), 0.04f);
+        update(dt);
+        Gdx.gl.glClearColor(0.035f, 0.055f, 0.065f, 1f);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        camera.position.set(x + W * 0.36f, H * 0.5f, 0f);
+        camera.update();
+        drawWorld();
+        drawUi();
+    }
+
+    private boolean pressed(Rectangle area) {
+        for (int i = 0; i < 5; i++) {
+            if (!Gdx.input.isTouched(i)) continue;
+            float sx = Gdx.input.getX(i) * W / Math.max(1, Gdx.graphics.getWidth());
+            float sy = H - Gdx.input.getY(i) * H / Math.max(1, Gdx.graphics.getHeight());
+            if (area.contains(sx, sy)) return true;
+        }
+        return false;
+    }
+
+    private void update(float dt) {
+        boolean moveLeft = Gdx.input.isKeyPressed(Input.Keys.LEFT)
+                || Gdx.input.isKeyPressed(Input.Keys.A) || pressed(left);
+        boolean moveRight = Gdx.input.isKeyPressed(Input.Keys.RIGHT)
+                || Gdx.input.isKeyPressed(Input.Keys.D) || pressed(right);
+        if (moveLeft != moveRight) x += (moveRight ? 1f : -1f) * 260f * dt;
+
+        boolean jumpPressed = Gdx.input.isKeyJustPressed(Input.Keys.SPACE)
+                || Gdx.input.isKeyJustPressed(Input.Keys.UP) || pressed(jump);
+        if (jumpPressed && grounded) {
+            vy = 610f;
+            grounded = false;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.J) || pressed(action)) actionTimer = 0.22f;
+
+        actionTimer = Math.max(0f, actionTimer - dt);
+        vy -= 1500f * dt;
+        y += vy * dt;
+        if (y <= 90f) {
+            y = 90f;
+            vy = 0f;
+            grounded = true;
+        }
+
+        x = Math.max(0f, x);
+        while (zone < 3 && x > 650f + zone * 1800f) zone++;
+        if (x > nextCoinAt) {
+            coins++;
+            nextCoinAt += 430f;
+        }
+    }
+
+    private void drawWorld() {
+        shapes.setProjectionMatrix(camera.combined);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+
+        // A distinct colour palette for each region; these are temporary scene placeholders.
+        if (zone == 0) shapes.setColor(0.10f, 0.18f, 0.16f, 1f);
+        else if (zone == 1) shapes.setColor(0.055f, 0.075f, 0.12f, 1f);
+        else if (zone == 2) shapes.setColor(0.28f, 0.39f, 0.48f, 1f);
+        else shapes.setColor(0.19f, 0.065f, 0.035f, 1f);
+        shapes.rect(x - 600f, 90f, 2200f, 450f);
+
+        // Distant silhouettes vary by region.
+        if (zone == 0) {
+            shapes.setColor(0.12f, 0.21f, 0.18f, 1f);
+            for (int i = 0; i < 14; i++) {
+                float px = x - 500f + i * 180f;
+                shapes.triangle(px, 90f, px + 95f, 390f + (i % 3) * 35f, px + 190f, 90f);
+            }
+        } else if (zone == 1) {
+            shapes.setColor(0.025f, 0.035f, 0.065f, 1f);
+            for (int i = 0; i < 12; i++) {
+                float px = x - 500f + i * 210f;
+                shapes.triangle(px, 90f, px + 105f, 330f + (i % 2) * 45f, px + 210f, 90f);
+            }
+        } else if (zone == 2) {
+            shapes.setColor(0.68f, 0.76f, 0.81f, 1f);
+            for (int i = 0; i < 10; i++) {
+                float px = x - 480f + i * 250f;
+                shapes.triangle(px, 90f, px + 125f, 405f + (i % 2) * 55f, px + 250f, 90f);
+            }
+        } else {
+            shapes.setColor(0.28f, 0.095f, 0.045f, 1f);
+            for (int i = 0; i < 10; i++) {
+                float px = x - 480f + i * 250f;
+                shapes.triangle(px, 90f, px + 125f, 360f + (i % 3) * 45f, px + 250f, 90f);
+            }
+        }
+
+        shapes.setColor(0.20f, 0.17f, 0.12f, 1f);
+        shapes.rect(x - 600f, 0f, 2200f, 90f);
+        if (zone == 2) shapes.setColor(0.78f, 0.83f, 0.86f, 1f);
+        else if (zone == 3) shapes.setColor(0.48f, 0.15f, 0.055f, 1f);
+        else shapes.setColor(0.27f, 0.32f, 0.21f, 1f);
+        shapes.rect(x - 600f, 88f, 2200f, 12f);
+
+        shapes.setColor(0.28f, 0.22f, 0.15f, 1f);
+        for (int i = 0; i < 4; i++) {
+            float px = x + 180f + i * 260f;
+            shapes.rect(px, 190f + (i % 2) * 65f, 145f, 18f);
+        }
+
+        // Temporary player silhouette and action effect.
+        shapes.setColor(0.055f, 0.065f, 0.075f, 1f);
+        shapes.rect(x, y, 34f, 65f);
+        shapes.circle(x + 17f, y + 78f, 17f);
+        shapes.setColor(0.65f, 0.08f, 0.055f, 1f);
+        shapes.triangle(x + 9f, y + 65f, x - 35f, y + 42f, x + 23f, y + 60f);
+        shapes.rect(x + 28f, y + 43f, 29f, 6f);
+        if (actionTimer > 0f) {
+            shapes.setColor(0.85f, 0.85f, 0.75f, 1f);
+            shapes.arc(x + 48f, y + 45f, 58f, -35f, 105f, 24);
+        }
+
+        shapes.setColor(1f, 0.72f, 0.12f, 1f);
+        shapes.circle(x + (nextCoinAt - x), 135f, 10f);
+        shapes.end();
+    }
+
+    private void drawUi() {
+        shapes.setProjectionMatrix(uiProjection);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0.06f, 0.07f, 0.08f, 0.82f);
+        shapes.rect(20f, 18f, 230f, 98f);
+        shapes.rect(780f, 18f, 165f, 98f);
+        shapes.setColor(0.86f, 0.88f, 0.85f, 1f);
+        shapes.rect(48f, 60f, 48f, 7f);
+        shapes.rect(68f, 40f, 7f, 48f);
+        shapes.rect(165f, 60f, 48f, 7f);
+        shapes.rect(185f, 40f, 7f, 48f);
+        shapes.circle(826f, 67f, 22f);
+        shapes.circle(907f, 67f, 22f);
+        shapes.end();
+
+        String[] names = {"FOREST", "CAVE", "SNOW MOUNTAIN", "VOLCANIC FORTRESS"};
+        batch.setProjectionMatrix(uiProjection);
+        batch.begin();
+        font.setColor(1f, 1f, 1f, 1f);
+        font.draw(batch, "NINJA ADVENTURE  |  " + names[zone], 24f, 516f);
+        font.draw(batch, "HP " + health + "     COINS " + coins, 735f, 516f);
+        font.draw(batch, "MOVE", 87f, 34f);
+        font.draw(batch, "JUMP", 807f, 34f);
+        font.draw(batch, "ACTION", 880f, 34f);
+        font.draw(batch, "A/D or arrows  |  SPACE = jump  |  J = action", 300f, 480f);
+        batch.end();
+    }
+
+    @Override public void dispose() {
+        shapes.dispose();
+        batch.dispose();
+        font.dispose();
+    }
 }
