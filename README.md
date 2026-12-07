@@ -2,16 +2,17 @@
 
 A Java + LibGDX landscape platformer prototype.
 
-## Included in this first APK
+## Included in this prototype
 - Android launcher activity, landscape orientation
 - Keyboard and on-screen touch controls
-- Running, jumping, gravity, basic ground collision and a short action animation
+- Running, jumping, gravity, basic ground/platform landing and a short action animation
 - Four themed zones: forest, cave, snowy mountain and volcanic fortress
-- Simple camera-follow, platforms, HUD and collectible counter
+- Camera-follow, simple platforms, HUD and collectible counter
 
 ## Build and download
-Every push to branch `ninja-game-apk` starts GitHub Actions.
-Open the **Actions** tab, choose the successful **Build Ninja Adventure APK** run, and download the artifact named `ninja-adventure-debug-apk`. The artifact contains `app-debug.apk` and is retained for 30 days.
+The repository includes a GitHub Actions workflow named **Build Ninja Adventure APK**. To start a build manually, open the repository's **Actions** tab, select that workflow, press **Run workflow**, and choose the `ninja-game-apk` branch.
+
+After a successful run, download the artifact named `ninja-adventure-debug-apk`. It contains `app-debug.apk` and is retained for 30 days.
 
 ## Current limitations
 This is a playable technical prototype, not the finished game. The present character and environments are placeholder shapes. The previously prepared detailed backgrounds, terrain, bridges, props and character artwork have not yet been imported into this Android project. Enemy logic, polished animation cycles, sound, saved progress and store signing are also not included yet.
