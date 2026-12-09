@@ -1,19 +1,89 @@
-plugins { id 'com.android.application' }
+plugins {
+    id 'com.android.application'
+}
+
+configurations {
+    // libGDX Android native binaries are unpacked into jniLibs before packaging.
+    natives
+}
+
 android {
     namespace 'com.example.ninja'
     compileSdk 35
+
     defaultConfig {
         applicationId 'com.example.ninja'
         minSdk 23
         targetSdk 28
         versionCode 1
-        versionName '0.1.0'
+        versionName '0.1.1'
+    }
+
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ['libs']
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 }
+
 dependencies {
     implementation 'com.badlogicgames.gdx:gdx:1.13.1'
     implementation 'com.badlogicgames.gdx:gdx-backend-android:1.13.1'
-    implementation 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a'
-    implementation 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-armeabi-v7a'
-    implementation 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86_64'
+
+    natives 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a'
+    natives 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-armeabi-v7a'
+    natives 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86_64'
+}
+
+// Extract the ABI-specific .so files from libGDX's native JARs.
+// Android Gradle Plugin then packages app/libs/<abi> into lib/<abi> in the APK.
+tasks.register('copyAndroidNatives') {
+    doLast {
+        def classifiers = [
+            'natives-arm64-v8a.jar' : 'arm64-v8a',
+            'natives-armeabi-v7a.jar': 'armeabi-v7a',
+            'natives-x86_64.jar'    : 'x86_64'
+        ]
+
+        classifiers.values().each { abi ->
+            file("libs/${abi}").mkdirs()
+        }
+
+        configurations.natives.files.each { nativeJar ->
+            def matchingClassifier = classifiers.keySet().find {
+                nativeJar.name.endsWith(it)
+            }
+
+            if (matchingClassifier == null) {
+                throw new GradleException("Unsupported libGDX native archive: ${nativeJar.name}")
+            }
+
+            def abi = classifiers[matchingClassifier]
+            copy {
+                from zipTree(nativeJar)
+                include '*.so'
+                into file("libs/${abi}")
+            }
+        }
+
+        def nativeFiles = fileTree('libs') {
+            include '**/*.so'
+        }.files
+
+        if (nativeFiles.isEmpty()) {
+            throw new GradleException('No libGDX native .so files were extracted.')
+        }
+
+        println "Prepared libGDX native libraries: ${nativeFiles.collect { it.parentFile.name + '/' + it.name }.sort()}"
+    }
+}
+
+tasks.matching { it.name.contains('JniLibFolders') }.configureEach {
+    dependsOn tasks.named('copyAndroidNatives')
 }
